@@ -1,4 +1,14 @@
-# Instructor and University Mentor role switching
+# Database changes and isolated acceptance
+
+`schema.sql` initializes a fresh disposable database. Do not replay it against
+an existing shared database: it contains schema changes and seeded reference
+data. `demo_seed.sql` clears workflow data and is not a migration procedure.
+Use the [reviewed migration order](../../../deploy/README.md#database-rollout),
+a backup/restore rehearsal, and an assigned operator for existing databases.
+
+The authentication-dependent tests below cover the implemented Clerk baseline.
+They do not implement or verify the planned Waterloo-only OIDC pilot. See
+[status and plan](../../../docs/status-and-plan.md).
 
 ## Existing invite RPC upgrade
 
@@ -89,10 +99,13 @@ use **Manage roles**. Additional role assignment/removal is audited separately.
 
 ## Isolated local test environment
 
-Requirements: Docker Desktop, backend dependencies installed in `.venv`, frontend
-packages installed, and a supported Node version (tested with Node 22.13.1).
+Requirements for this optional recipe: Docker Desktop and the Python 3.13
+backend dependencies installed in `src/backend/.venv`.
 Run these commands from the repository root. These containers use only local test
 data and bind their ports to loopback. The test fixture must not run on Supabase.
+Check that the named containers and ports are unused. Do not replace existing
+containers or stop unrelated services. The password below is only for this
+disposable, loopback-bound database; it is not an application credential.
 
 ```sh
 docker run -d --name watmatch-roles-test \

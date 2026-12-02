@@ -10,22 +10,112 @@ used for the private preview. They keep database writes blocked. Installing a
 new code release, changing the database, and exposing a student URL are separate
 operator actions. No command in the verification script performs those actions.
 
+## Current implementation and next release
+
+See [the status and plan](../docs/status-and-plan.md) for the dated team handoff.
+
+The checked-in application and templates use Clerk. The team selected direct
+Waterloo OIDC sign-in on 30 November 2026. That change is not implemented here.
+It needs the approved identity registration, reviewed session/identity changes,
+new tests and matching deployment configuration. Do not replace Clerk variable
+names or install these templates as if Waterloo sign-in were already supported.
+
+On 1 December, the campus time source `ntp1.uwaterloo.ca` was reachable from the
+VM. ECE must apply the time-service configuration. Reachability does not prove
+synchronization. After ECE completes it, verify the selected Chrony source,
+`NTPSynchronized=yes` and the application's clock check. Do not disable that
+check to activate the pilot.
+
+The existing private preview and a checked source build are different releases.
+Confirm `/srv/watmatch/current` before describing a change as deployed. The
+approved student HTTPS route, direct Waterloo sign-in, restored database and
+reviewed migration/enrollment steps still need their own acceptance results.
+
+## GitHub checks and release button
+
+`Validate WatMatch` runs on pull requests and pushes to `main`. It checks the
+frontend lint, types, tests and production build; backend unit/source tests,
+mocked runtime interfaces and dependencies; and deployment configuration tests.
+A separate job creates disposable PostgreSQL databases and checks SQL permissions,
+the full incremental migration sequence twice, preserved fixture rows, and API
+authorization through real PostgREST. Its identity provider is simulated. No job
+uses Clerk keys, Supabase credentials, a shared database or VM access.
+
+The workflow files provide automation; a green run on the selected commit is the
+evidence that GitHub executed it. Branch protection is a separate repository
+setting. Make the three validation jobs required only after their first successful
+run and review. They are not live sign-in or browser acceptance tests.
+
+To prepare a reviewed release, open **Actions → Prepare release bundle → Run
+workflow**, select **main**, and wait for all validation jobs. Other branches are
+rejected. Download `watmatch-source-<full commit SHA>` from the run's Artifacts
+section. It contains tracked source, an inventory and `SHA256SUMS`. After extracting
+the GitHub artifact into a new directory, run `sha256sum --check SHA256SUMS` there.
+Compare `manifest.json` with the run's commit. Artifacts expire after 14 days.
+
+This button prepares source for deployment. It does not activate the VM. The CI
+build has no identity credentials and is not shipped as a working pilot build.
+The bundle omits dependencies and runtime environment files. Build the selected
+source on Linux with the approved public build settings and private runtime
+settings, then follow the activation procedure below.
+
+GitHub-hosted runners have no approved route to this private university VM.
+Until ECE approves a delivery method, use the existing authorized SSH route to
+transfer the verified bundle and perform the reviewed activation manually.
+Do not add a university password or unrestricted root SSH key to GitHub.
+
+If the team wants a later deployment button, agree on one delivery method with ECE:
+
+- A VM-side process that makes outbound HTTPS requests through the approved proxy
+  and retrieves only an explicitly approved main commit and artifact. Give it only
+  the access it needs. An operator still approves activation.
+- A separate restricted deployment runner on an ECE-approved host and network.
+  Limit its workflow to reviewed main releases, require approval through a protected
+  GitHub environment, and restrict its VM commands. Never run pull-request code on
+  the application VM or on a runner with deployment credentials.
+
+Both choices need an owner, approved outbound/network paths, credential rotation,
+release identity verification, logs and rollback tests. Neither is installed by
+these workflows. Database migrations remain a separate approved operation.
+GitHub's [secure-use guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+explains the risks of self-hosted runners and recommends full commit pins and
+minimal token permissions. The workflows use both. See GitHub's
+[artifact instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+for downloading the prepared source.
+
+To reproduce the database job locally, put PostgreSQL's `initdb`, `postgres`,
+`pg_isready` and `psql`, plus PostgREST 16.5, on `PATH`. Use a Python 3.13 environment
+with the backend requirements and constraints installed. Run from the repository
+root in a credential-free checkout, as an unprivileged user:
+
+```sh
+bash src/backend/tests/course_phase/run.sh
+bash src/backend/tests/invite_revoke/run.sh
+python -I -B deploy/ci/run_database_checks.py
+python -I -B deploy/ci/run_database_checks.py --upgrade
+```
+
+The upgrade check requires Git history containing baseline
+`e12f0dfe4097c2b42844c38450d0bc030ed39005`. The runner creates a private Unix-socket
+database, binds PostgREST to loopback, uses only synthetic identities and records,
+and removes its processes and data on exit. It ignores inherited database and
+application credentials. The CI job uses PostgreSQL 16 and a checksum-pinned
+PostgREST 16.5 binary. A real database backup still needs its own restore rehearsal.
+
 ## Decisions needed from ECE
 
 Record the answer in the release issue before preparing the final configuration.
 
-| Setting | Required answer |
-| --- | --- |
-| Browser origin | Exact HTTPS hostname, and whether students use campus or VPN access |
-| TLS termination | Certificate and renewal process on the VM, or the ECE-managed proxy and its forwarding contract |
-| Network access | Listener/interface and permitted path from the chosen student network |
-| Time source | Reachable NTP/NTS source, protocol, and whether ECE manages its guest configuration |
+- [ ] Confirm the exact HTTPS hostname and whether students need campus or VPN access.
+- [ ] Confirm the certificate and renewal process on the VM, or the ECE proxy and its forwarding contract.
+- [ ] Confirm the listener/interface and permitted path from the student network.
+- [ ] Have ECE configure the reachable campus time source and confirm synchronization.
 
 The prepared proxy uses `http://ecserv8.uwaterloo.ca:3128` for outbound HTTPS.
 The existing `/etc/watmatch/backend-network.env` is shared by the application
 services. `NO_PROXY` must cover `localhost,127.0.0.1,::1`. Chrony uses its own
-time protocol. Its last checks showed secure time key-exchange timeouts, which
-does not identify the failing network device. A selected time source and
+time protocol. Earlier Ubuntu NTS sources timed out; the approved campus-source
+configuration is now assigned to ECE. A selected time source and
 `timedatectl show -p NTPSynchronized` returning `yes` are required on the VM.
 
 ## Release contents and current service layout
@@ -49,7 +139,12 @@ These are the existing service names and locations, not evidence that the latest
 review branch is installed. Record the running release with
 `readlink -f /srv/watmatch/current` and compare it to the chosen commit.
 
-## Prepare and validate configuration
+## Current Clerk private-preview configuration
+
+The configuration, build commands and templates in this section describe the
+implemented Clerk preview. The direct Waterloo OIDC change must update the
+environment examples, service conditions, checker, build settings and acceptance
+commands together before they can be used for the planned pilot.
 
 Use `templates/backend.env.example` and `templates/frontend.env.example` as
 references. Keep real files outside the checkout, owned by root with mode 0600.
@@ -73,12 +168,11 @@ sudo python3 deploy/verify.py config \
   --origin http://127.0.0.1:8080 --mode read-only
 ```
 
-For a pilot origin, replace `--origin` with the exact approved HTTPS origin and
-use `--mode pilot`. The checker expects matching writable-mode flags, matching
-Clerk instance keys, and `WATMATCH_REQUIRE_SYNC_CLOCK=true`. A development
-instance is reported as a limit so the team can confirm its settings and
-suitability for the intended testers. The key type alone does not establish
-that an identity provider is correctly configured.
+The checker's existing `--mode pilot` tests the writable Clerk configuration.
+It does not validate the planned Waterloo login. Its tests require matching
+writable-mode flags, matching Clerk keys and `WATMATCH_REQUIRE_SYNC_CLOCK=true`.
+A Clerk development instance is reported as a limit. Its key type alone does
+not establish that identity verification is correctly configured.
 This is a validation command, not permission to enable writes or migrate data.
 The private backend service template deliberately requires read-only mode.
 The pilot change must also update its `ExecCondition` to require the approved
@@ -98,9 +192,8 @@ global notification-disable flag to assume.
 
 ## Prepare a release while infrastructure is pending
 
-1. Select the reviewed integration commit. Record its full SHA and dependency
-   order in the release issue. Include the role/session, phase, feedback fixes,
-   and public-copy branches intended for the pilot. Check the actual merge result.
+1. Select the reviewed `main` commit. Record its full SHA and successful validation
+   run in the release issue. Confirm that it includes the intended release changes.
    Automatic Vercel Git deployments are disabled for `main` and `mid2-review-*`
    while the Waterloo release is prepared. Other branches retain their existing
    deployment behavior. Re-enabling Vercel requires a separate release decision.
@@ -128,8 +221,7 @@ global notification-disable flag to assume.
 4. From `src/client`, set the four public build values in the unprivileged
    builder's shell. Obtain the publishable key from the chosen Clerk instance.
    Replace the placeholder below with that public key before executing. The
-   example keeps the private preview and milestone-disabled settings. Select the
-   corresponding final values for an approved pilot build.
+   example keeps the private preview and milestone-disabled settings.
 
    ```sh
    export NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY='REPLACE_WITH_CLERK_PUBLISHABLE_KEY'
@@ -151,13 +243,13 @@ global notification-disable flag to assume.
    ```
 
    Record the publishable-key instance, API path, preview notice and milestone
-   flag with the release SHA. A review build can use the loopback development
-   instance. Rebuild for the final approved pilot configuration.
+   flag with the release SHA. The private preview can use the loopback development
+   instance. The later Waterloo build must use the reviewed OIDC configuration.
 5. Run the disposable database and HTTP acceptance checks in
    [the database guide](../src/backend/db/README.md). Use the existing dedicated
    fixtures and local endpoints. `role_test_app.py` validates an isolated fixture
    marker. The signed identities in this suite are synthetic; separately test
-   the actual Clerk provider and target browser origin before accepting users.
+   the actual identity provider and target browser origin before accepting users.
 6. Run `python3 -I -B -m unittest discover -s deploy/tests -v` for this directory.
    These tests mock HTTP responses and use temporary environment files. They
    do not contact the application, Clerk or a database.
@@ -226,7 +318,8 @@ The backend account requires no writable source or frontend secret access.
    transport. It must report its limited scope and cannot be used in pilot mode.
    The check sends anonymous GET requests. It does not sign in, request account
    creation, send an email, read user records, or submit a workflow.
-4. Once the agreed HTTPS site and approved write mode are active, run
+4. After the OIDC change updates the checker and the agreed HTTPS site and approved
+   write mode are active, run
    `verify.py http --origin https://APPROVED_HOST --mode pilot` from the intended
    student network. TLS verification remains enabled. Browser-check the overview,
    local assets, sign-in, role resolution, and intended course workflow using an

@@ -1,0 +1,100 @@
+name: Validate WatMatch
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend checks and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/client
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_PREVIEW_READ_ONLY: 'true'
+      NEXT_PUBLIC_MILESTONE_FEEDBACK_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.22.1'
+          package-manager-cache: false
+      - name: Install reviewed dependencies
+        run: npm ci --include=dev --include=optional --no-audit --no-fund
+      - run: npm run lint
+      - run: ./node_modules/.bin/tsc --noEmit --incremental false
+      - run: npm test
+      - name: Build without identity or database credentials
+        run: npm run build
+
+  backend:
+    name: Backend and deployment checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install reviewed dependencies
+        working-directory: src/backend
+        run: python -m pip install -r requirements.txt -c constraints-python313.txt
+      - run: python -m pip check
+      - name: Backend unit and source-contract tests
+        working-directory: src/backend
+        run: python -I -B -m unittest discover -s tests
+      - name: Mocked runtime and dependency interfaces
+        working-directory: src/backend
+        run: python -I -B tests/runtime_dependency_check.py
+      - name: Deployment configuration and release packaging tests
+        run: python -I -B -m unittest discover -s deploy/tests -v
+
+  database:
+    name: Disposable database acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install reviewed Python dependencies
+        run: python -m pip install -r src/backend/requirements.txt -c src/backend/constraints-python313.txt
+      - name: Use the runner's PostgreSQL 16 tools
+        run: |
+          test -x /usr/lib/postgresql/16/bin/initdb
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Fetch the checksum-pinned PostgREST test binary
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+            -o postgrest.tar.xz \
+            https://github.com/PostgREST/postgrest/releases/download/v16.5/postgrest-v16.5-linux-static-x86-64.tar.xz
+          echo '5099e7ada38f9f6846cd87c14c5f158b7c165f1e9959665ad412e61f4dceba95  postgrest.tar.xz' | sha256sum --check --strict
+          mkdir postgrest-bin
+          tar -xJf postgrest.tar.xz -C postgrest-bin postgrest
+          echo "$RUNNER_TEMP/postgrest-bin" >> "$GITHUB_PATH"
+      - name: Course-phase migration and permission checks
+        run: bash src/backend/tests/course_phase/run.sh
+      - name: Invite migration, reapplication and rollback checks
+        run: bash src/backend/tests/invite_revoke/run.sh
+      - name: Fresh-schema SQL and HTTP permission checks
+        run: python -I -B deploy/ci/run_database_checks.py
+      - name: Incremental upgrade, preserved rows and HTTP permission checks
+        run: python -I -B deploy/ci/run_database_checks.py --upgrade
