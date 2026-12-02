@@ -86,9 +86,9 @@ external database. Deployment remains a controlled operator action after its
 checks; passing CI or merging code does not activate the VM release.
 
 The existing [Vercel configuration](vercel.json) routes `/api/` to FastAPI and
-other requests to Next.js. Automatic Git deployments are disabled for `main`
-`mid2-review-*`, and `review-readiness` during this rollout. Do not use the old Vercel beta as proof
-that the Waterloo pilot is ready.
+other requests to Next.js. Automatic Git deployments are disabled for `main`,
+`mid2-review-*`, and `review-readiness` during this rollout. Do not use the old
+Vercel beta as proof that the Waterloo pilot is ready.
 
 ## Verification and scope
 
