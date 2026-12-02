@@ -1,90 +1,95 @@
-# SE 490 pilot acceptance
+# Pilot acceptance
 
-Use this checklist to decide when students can test the Waterloo release.
-A student should be able to sign in, find course projects and give feedback
-without help from a developer.
+Use this checklist before students use the Waterloo release from their own
+devices. The approved target is Waterloo-only OIDC sign-in with Duo; that
+integration is not implemented yet. Existing Clerk and synthetic-identity tests
+are baseline evidence, not completion of these pilot checks.
 
-The release checklist is [issue #14](https://github.com/WatMatch/WatMatch/issues/14).
-It links the ECE access/time dependencies and the application rollout work.
-Record the presentation date and pilot start cutoff there when confirmed.
+Track the release in [issue #14](https://github.com/WatMatch/WatMatch/issues/14).
+See [status and plan](status-and-plan.md) for the PLAN 405 decisions and
+[deployment instructions](../deploy/README.md) for the operator procedure.
 
 ## Before the session
 
-1. Record the deployed Git revision, HTTPS origin, supported campus/VPN access,
-   active feature flags and browser. Verify the deployment checks in
-   [the VM guide](../deploy/README.md).
-2. Confirm the intended Clerk instance and use approved accounts with verified
-   emails. Provision the course offering and memberships using the existing
-   administrative workflow. Keep the roster in the team's private channel.
-3. Rehearse writes on isolated data first. For a pilot on shared data, identify
-   the permitted test accounts and records before running the write tasks.
-   The demo seed clears workflow data and cannot prepare an existing pilot.
-4. Choose one student and one instructor for the first full trial. Prepare an
-   outside-course test actor for permission checks in the isolated environment.
-   Use a local email capture service for rehearsals that trigger mail.
-5. Check the feedback form before distributing it. The current form asks about
-   the overview and sign-in page. Add the chosen authenticated task before
-   collecting feedback about projects or submissions.
+- [ ] Record the deployed revision, HTTPS origin, campus/VPN requirements,
+  feature flags, and browser. Confirm that ECE's clock configuration passes the
+  operating-system and application synchronization checks.
+- [ ] Complete the approved Waterloo identity integration and account-mapping
+  tests. Provision only approved course/accounts; keep the roster private.
+- [ ] Rehearse writes on disposable data first. Identify the permitted test
+  accounts and records before any shared-data acceptance. The demo seed cannot
+  prepare an existing pilot. Disable email or use local capture during rehearsal.
+- [ ] Confirm the course offering and coordinating instructor. For mixed-course
+  teams, verify enrollment-course staffing and the staff routing step before
+  instructor review. Do not infer extra permissions from held-with links.
+- [ ] Prepare one student, one instructor, and an unrelated actor for permission
+  checks. Enable milestone feedback only if its migration and scope are approved.
+- [ ] Check the feedback form and instructions against the chosen release and
+  task. An earlier overview-only walkthrough does not test authenticated work.
 
-## Release acceptance
+## Live release checks
 
-Record pass, fail or blocked for each row. Include the revision and evidence
-location. Keep personal data and session tokens out of public issues.
+Record pass, fail, or blocked for each item, with revision and evidence location.
+Do not put personal records, session tokens, or credentials in public issues.
 
-| Check | Expected outcome |
-| --- | --- |
-| Overview → sign-in → dashboard | Provider verifies identity and primary email. WatMatch resolves the approved account and correct workspace. |
-| Unknown or inactive identity | Access is refused. No role can be chosen by changing browser data. |
-| Student discovery | The home department is preserved and manual filtering still works after reload. |
-| Draft recovery | An edit immediately followed by leaving the form reappears on return. Successful submission clears its draft. |
-| Interest-history failure | An understandable error and Retry appear. Retry restores the history after the failed read recovers. |
-| Team/proposal and instructor review | Approved test data passes through the agreed action and review. The student sees the resulting state after reload. |
-| Role switching | The same instructor/mentor account switches both ways. Other tabs in the same session update. A separate session keeps its selection. |
-| Course phase control | An approved standalone-course instructor advances one step at a time. A duplicate or stale action cannot skip a phase. Pending commitments block finalization. |
-| Direct API permissions | Student, mentor, inactive actor, outside-course instructor and outside-team reader cannot exceed their scope. |
-| Audit and retries | Authorized changes have expected actor/action records. Retrying a request does not duplicate its effect. |
-| Logout | Clerk sign-out completes and the protected UI clears. Retired email-only login/refresh endpoints remain unavailable. Test session-revocation behavior with the provider's documented token lifetime. |
-| Milestone feedback, if enabled | Assigned instructor posts once, a team member reads it, and an unrelated team is refused. Mentor/TA authoring is outside the implemented slice. |
+- [ ] **Sign-in and dashboard:** the approved Waterloo provider verifies the
+  identity; WatMatch resolves the intended active account, course, and workspace.
+  A cancelled or invalid callback does not create a session.
+- [ ] **Unknown/inactive identity:** access is refused. Browser data and identity
+  claims cannot assign application roles. Expired or revoked sessions fail safely.
+- [ ] **Discovery:** the home department survives a reload; manual filters still
+  work and the agreed course's eligible projects appear.
+- [ ] **Draft and retry fixes:** leaving immediately after an edit preserves the
+  draft. Successful submission clears it. Failed interest history shows a clear
+  error and Retry restores the history when the read recovers.
+- [ ] **Proposal and review:** the approved student submits a proposal; routing
+  staff act if required; the coordinating instructor reviews it. The student sees
+  the resulting state after reload. Verify the saved data and expected audit events.
+- [ ] **Roles:** an Instructor/Mentor account switches both ways. Tabs sharing
+  its session update; a separate session keeps its own selection. Removed roles
+  cannot continue to authorize requests.
+- [ ] **Phases:** an approved standalone-course instructor advances one step at
+  a time. Stale/duplicate actions cannot skip a phase; pending commitments block
+  finalization. Test Future Cities ecosystem/global controls separately.
+- [ ] **Direct API permissions:** students, mentors, inactive users, outside-course
+  instructors, and outside-team readers cannot exceed their scope. Cross-site
+  mutations fail under the new session model. Retries do not duplicate writes.
+- [ ] **Logout:** the application session ends and protected state clears. Verify
+  the agreed provider logout behaviour separately; do not claim university-wide
+  logout from a local session result. Retired email-only endpoints stay unavailable.
+- [ ] **Milestone feedback, if enabled:** the assigned instructor posts once; a
+  team member reads it after reload; an unrelated team is refused. Mentor/TA
+  authoring and grading remain outside this implemented slice.
+- [ ] **Operations:** service restart, sanitized logs, and the reviewed release
+  rollback behave as expected. Give students the URL only after the intended
+  network/device check passes.
 
-A successful process health or readiness request does not establish that these
-user workflows pass. The automated suites use mocks or isolated synthetic
-identities. Record live provider sign-in and actual student trials separately.
+Process health and readiness checks do not establish these results. Record live
+provider/browser checks separately from source tests, mocked tests, disposable
+integration tests, and synthetic-identity recordings.
 
-## First student round
+## First feedback round
 
-After the release acceptance passes, invite a small SE 490 group. Use the same
-task and starting state for each student. Let them act before giving hints.
-One session per participant is enough for the initial round.
+After acceptance, invite a small approved group. Use the same starting state
+and task for each participant. For example:
 
-Suggested task on an approved test project:
+> Sign in with your approved account. Find a project suitable for your course.
+> Explain why you chose it and show where you would go next. Tell us where you
+> became unsure.
 
-> Imagine your SE 490 team needs a capstone project. Sign in with your approved
-> account. Find a project suitable for your course and explain why you chose it.
-> Show where you would go next. Tell us where you became unsure.
+Add submission/review tasks only with approved writable records. For the older
+read-only preview, stop at the credential prompt and record that limited scope.
 
-Add submission/review tasks only when the session includes approved writable
-records. For the earlier read-only preview, use the existing overview-to-sign-in
-task and stop at the credential prompt.
+Count completion without help, completion with help, and blocked attempts.
+Record reproducible defects, impact, fix, and retest. Separate human students
+from internal team/agent rehearsals and identify facilitator-laptop or screen-share
+sessions. Compare bug counts only across comparable tasks and participant counts.
+Use the Pilot feedback issue template for confirmed problems.
 
-Record completion without help, completion with help, blocked attempts and
-reproducible bugs. Count human student participants, with internal team rehearsals
-identified separately. Record whether the participant operated their device,
-operated the facilitator's laptop or directed a screen share.
+Before invitations, verify the [feedback form](https://forms.gle/pNT4qwTJkPKo21SS8)
+and replace the links and access details below:
 
-Use the **Pilot feedback** issue template for each confirmed problem. Add its
-fix PR and retest outcome. A lower raw bug count is meaningful only with
-comparable tasks and participant counts.
-
-## Invitation
-
-Replace the bracketed links only after verifying them from a student's device.
-
-> Could you spend five minutes trying WatMatch? It helps SE 490 students find
-> capstone projects. Open [approved Waterloo URL], follow the [campus/VPN
-> instruction] and use the approved account arranged for this session. Find
-> a project you would consider and show where you would go next. If you get
+> Could you spend five minutes trying WatMatch? Open [approved Waterloo URL],
+> follow [campus/VPN instructions], and use the account arranged for this session.
+> Find a project you would consider and show where you would go next. If you get
 > stuck, tell us what you expected and what happened at [feedback form].
-
-The current feedback form is
-[WatMatch feedback](https://forms.gle/pNT4qwTJkPKo21SS8).
-Its task text must match the release and access method used in the session.

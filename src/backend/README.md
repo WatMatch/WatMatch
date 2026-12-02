@@ -4,15 +4,26 @@ This FastAPI service provides WatMatch's project, team, review, and role-based
 workflows. It reads application accounts and workflow data through Supabase.
 Clerk verifies sign-in identity; WatMatch database records determine access.
 
+Clerk is the implemented baseline, not the approved pilot identity target.
+Direct Waterloo-only OIDC sign-in with Duo is planned and is not implemented.
+Keep this distinction when using the configuration and tests below. See
+[status and plan](../../docs/status-and-plan.md).
+
 ## Run the App
 
-Install dependencies:
+Use Python 3.13 and the existing local virtual environment. For a new checkout,
+run the following from the repository root; create `.venv` only if absent:
 
 ```bash
-python -m pip install -r requirements.txt -c constraints-python313.txt
+cd src/backend
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -c constraints-python313.txt
 ```
 
-Create a `.env` file:
+Create a private `src/backend/.env` file using the existing approved settings.
+The backend loads that exact file regardless of the shell's working directory;
+existing process environment values take precedence. Do not commit it or use
+placeholder values as credentials:
 
 ```env
 SUPABASE_URL=<existing project HTTPS URL>
@@ -25,23 +36,27 @@ WATMATCH_READ_ONLY=true
 HOST=127.0.0.1
 ```
 
-Start the backend:
+Start the backend from `src/backend`:
 
 ```bash
-python main.py
+.venv/bin/python main.py
 ```
 
 Or run with hot reload:
 
 ```bash
-uvicorn main:app --reload --host 127.0.0.1
+.venv/bin/python -m uvicorn main:app --reload --host 127.0.0.1
 ```
 
 The API runs at:
 
 ```text
-http://localhost:8000
+http://127.0.0.1:8000
 ```
+
+Start this service before the frontend. Stop it with Ctrl-C. `/api/health`
+confirms that the process responds; `/api/readiness` reports dependency status.
+Neither proves that sign-in or a writable student workflow works.
 
 ## Dependency verification
 
@@ -50,9 +65,9 @@ Installing into an old environment can retain packages removed from requirements
 From `src/backend`, run:
 
 ```bash
-python -m pip install -r requirements.txt -c constraints-python313.txt
-python -m pip check
-python -I -B -m unittest discover -s tests
+.venv/bin/python -m pip check
+.venv/bin/python -I -B -m unittest discover -s tests
+.venv/bin/python -I -B tests/runtime_dependency_check.py
 ```
 
 `constraints-python313.txt` records the tested direct and transitive versions.
@@ -129,8 +144,10 @@ expiry validation always remain enabled.
   HTTP 200 does not prove schema compatibility, trusted user enrollment, or pilot
   acceptance. The probe never reads user records or applies SQL changes.
 
-The current private preview uses a Clerk development instance. Use a configured
-production instance and approved HTTPS origin before inviting pilot users.
-WatIAM SSH access is separate from Waterloo web SSO registration.
+The current private preview uses a Clerk development instance. The approved
+pilot instead requires the pending Waterloo-only identity integration and its
+live acceptance checks. WatIAM SSH access is separate from website sign-in.
+ECE owns VM time-service configuration; the team verifies the resulting clock
+and keeps the application clock check enabled.
 
 See [workspace membership and role selection](db/README.md) for the required incremental migrations, test fixture and role checks.

@@ -5,10 +5,14 @@ Clerk identity to an existing active WatMatch account. The database determines
 that account's role and workspace. An email address entered in a form is no
 longer sufficient to sign in.
 
+These instructions describe the implemented baseline. The approved pilot
+target is direct Waterloo-only OIDC sign-in with Duo, without Clerk. It is not
+implemented yet. See [status and plan](../../docs/status-and-plan.md).
+
 ## Local setup
 
-Use the reviewed lockfile. The VM uses Node.js 22.22.1 and npm 9.2.0; the Clerk
-SDK and Sharp require Node.js 20.9 or newer.
+Use the reviewed lockfile and the existing local Node installation. The checked
+VM uses Node.js 22.22.1 and npm 9.2.0. From the repository root:
 
 ```sh
 cd src/client
@@ -18,12 +22,18 @@ npm ci --include=dev --include=optional
 Supply these settings through your private `.env.local` or service environment.
 Do not commit credentials.
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Public key for the selected Clerk instance. Required during the build. |
-| `CLERK_SECRET_KEY` | Server-only key for the same instance. Required by Next.js middleware at runtime. |
-| `NEXT_PUBLIC_API_URL` | API base, ending in `/api/v1`. Use `/api/v1` behind the same-origin reverse proxy. For separate local services, use `http://127.0.0.1:8000/api/v1`. Set during the build. |
-| `NEXT_PUBLIC_PREVIEW_READ_ONLY` | Set to `true` during a private preview build to show the changes-disabled notice. Backend enforcement is separate and required. |
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`: public key for the selected baseline
+  Clerk instance; required during the build.
+- `CLERK_SECRET_KEY`: matching server-only key; required by the current Next.js
+  middleware at runtime. Never prefix this name with `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_API_URL`: API base ending in `/api/v1`. Use `/api/v1` behind the
+  same-origin proxy, or `http://127.0.0.1:8000/api/v1` for separate local services.
+- `NEXT_PUBLIC_PREVIEW_READ_ONLY=true`: display the changes-disabled notice.
+  This does not replace backend write protection.
+- `NEXT_PUBLIC_MILESTONE_FEEDBACK_ENABLED=false`: keep milestone feedback off
+  until its database migration and permissions have passed acceptance.
+
+`NEXT_PUBLIC_*` values are embedded during the build. Rebuild when they change.
 
 Do not place Supabase credentials or the former application JWT signing keys
 in the frontend environment. `/login` is the configured sign-in route. Its
@@ -59,8 +69,9 @@ foreground development server with Ctrl-C.
 
 Clerk sign-in does not itself grant WatMatch access. Do not create accounts or
 send verification messages merely to test a deployment. Use approved accounts
-and isolated workflow data. Clerk development instances are for private testing;
-production identity and domain setup require separate validation.
+and isolated workflow data. The Clerk baseline is not the approved Waterloo-only
+pilot identity integration. That integration and the final HTTPS origin require
+separate implementation and acceptance.
 
 ## Checks
 
@@ -78,9 +89,9 @@ and request replay behavior with synthetic tokens. They do not prove a real
 Clerk sign-in, database access, or role-specific browser workflows.
 
 Next.js and `eslint-config-next` use matching versions. The scoped
-`next.postcss` override selects a patched PostCSS 8 release because Next.js
-15.5.28 still declares PostCSS 8.4.31. Keep this override until its upstream
-dependency is patched. The obsolete shadcn CLI packages were removed; existing
+`next.postcss` override selects the patched PostCSS 8 dependency recorded in the
+lockfile. Review upstream dependency changes before removing it.
+The obsolete shadcn CLI packages were removed; existing
 UI components remain in `src/components/ui`.
 
 See [workspace membership and role selection](../backend/db/README.md) for the required incremental migrations, test fixture and role checks.

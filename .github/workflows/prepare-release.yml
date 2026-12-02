@@ -1,0 +1,47 @@
+name: Prepare release bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  select-main:
+    name: Require the main branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Reject other branches
+        env:
+          SELECTED_REF: ${{ github.ref }}
+        run: test "$SELECTED_REF" = refs/heads/main
+
+  validate:
+    needs: select-main
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Archive the validated source
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create source archive, inventory and checksums
+        run: python3 -I -B deploy/ci/prepare_release.py --output "$RUNNER_TEMP/watmatch-release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watmatch-source-${{ github.sha }}
+          path: ${{ runner.temp }}/watmatch-release/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Record the remaining deployment gate
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
+          Validated source bundle prepared. This run did not deploy to Waterloo or access Supabase.
+
+          The bundle contains source, its file inventory and SHA-256 checksums. It does not contain dependencies, a configured runtime build, accounts or credentials. Rebuild on the target with the approved identity and browser configuration. Follow deploy/README.md for the separate backup, migration, approval, activation and rollback steps.
+          SUMMARY
