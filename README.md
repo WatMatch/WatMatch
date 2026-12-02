@@ -26,6 +26,7 @@ the dated evidence, dependencies, and proposed checkpoints.
 
 - [Team](team.md) and [original project abstract](abstract.md).
 - [Architecture and important source paths](docs/design/README.md).
+- [Development requirements and checks](docs/development.md).
 - [Frontend setup and checks](src/client/README.md).
 - [Backend setup, configuration, and checks](src/backend/README.md).
 - [Database changes and isolated acceptance tests](src/backend/db/README.md).
