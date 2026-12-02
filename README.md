@@ -87,12 +87,18 @@ checks; passing CI or merging code does not activate the VM release.
 
 The existing [Vercel configuration](vercel.json) routes `/api/` to FastAPI and
 other requests to Next.js. Automatic Git deployments are disabled for `main`
-and `mid2-review-*` during this rollout. Do not use the old Vercel beta as proof
+`mid2-review-*`, and `review-readiness` during this rollout. Do not use the old Vercel beta as proof
 that the Waterloo pilot is ready.
 
 ## Verification and scope
 
 Run the commands in the component guides and the isolated database test guide.
+The [GitHub validation workflow](.github/workflows/ci.yml) runs those automated
+checks on pull requests and `main`. The manual
+[release workflow](.github/workflows/prepare-release.yml) prepares checked source;
+it does not deploy. See the [release procedure](deploy/README.md#github-checks-and-release-button)
+for its scope and the remaining operator steps.
+
 The [validation record](docs/release-validation-2026-11-25.md) distinguishes
 source/mocked tests, real disposable-database checks, VM builds, and HTTP checks.
 The [pilot checklist](docs/pilot-acceptance.md) covers live identity and browser

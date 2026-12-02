@@ -84,7 +84,7 @@ minimal token permissions. The workflows use both. See GitHub's
 for downloading the prepared source.
 
 To reproduce the database job locally, put PostgreSQL's `initdb`, `postgres`,
-`pg_isready` and `psql`, plus PostgREST 16.5, on `PATH`. Use a Python 3.13 environment
+`pg_ctl`, `pg_isready` and `psql`, plus PostgREST 16.5, on `PATH`. Use a Python 3.13 environment
 with the backend requirements and constraints installed. Run from the repository
 root in a credential-free checkout, as an unprivileged user:
 
@@ -194,7 +194,7 @@ global notification-disable flag to assume.
 
 1. Select the reviewed `main` commit. Record its full SHA and successful validation
    run in the release issue. Confirm that it includes the intended release changes.
-   Automatic Vercel Git deployments are disabled for `main` and `mid2-review-*`
+   Automatic Vercel Git deployments are disabled for `main`, `mid2-review-*` and `review-readiness`
    while the Waterloo release is prepared. Other branches retain their existing
    deployment behavior. Re-enabling Vercel requires a separate release decision.
 2. Build in a new unprivileged VM directory, with the selected tracked source.
